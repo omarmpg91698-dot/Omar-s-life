@@ -1,0 +1,29 @@
+name: Delete all artifacts (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  delete-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete all artifacts in this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="${{ github.repository }}"
+          ids=$(gh api --paginate "repos/$repo/actions/artifacts?per_page=100" --jq '.artifacts[].id')
+          count=0
+          for id in $ids; do
+            echo "Deleting artifact $id"
+            gh api -X DELETE "repos/$repo/actions/artifacts/$id"
+            count=$((count + 1))
+          done
+          echo "Deleted $count artifacts"
+          remaining=$(gh api "repos/$repo/actions/artifacts?per_page=1" --jq '.total_count')
+          echo "Remaining artifacts: $remaining"
+          test "$remaining" = "0"
